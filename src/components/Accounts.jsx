@@ -4,13 +4,16 @@ import { amountInput, money, newId, parseAmount, todayIso } from '../shared/form
 import { exportCsv } from '../shared/exportCsv.js';
 import { isBooked, today } from '../shared/schedule.js';
 import Sheet, { DeleteButton, Field, inputClass, SaveButton } from './Sheet.jsx';
-import { Card, PageTitle } from './ui.jsx';
+import { Card, HideToggle, PageTitle } from './ui.jsx';
+import { MASK, useHidden } from '../shared/privacy.js';
 import People, { Profile } from './People.jsx';
 import Categories from './Categories.jsx';
 
 export default function Accounts({ token, me, onMeChanged, accounts, balances, transactions, categories, onSave, onDelete, onSaveTransactions, onSaveCategory, onDeleteCategory, onLogout }) {
     const [editing, setEditing] = useState(null);
     const [valuing, setValuing] = useState(null);
+    const hidden = useHidden();
+    const show = (n) => (hidden ? MASK : money(n));
     const counts = {};
     // Only what is booked; vorgemerkt isn't counted anywhere.
     const now = today();
@@ -37,7 +40,7 @@ export default function Accounts({ token, me, onMeChanged, accounts, balances, t
                                         {a.kind === 'depot' ? 'Depot · Wert manuell' : `${counts[a.id] || 0} Umsätze`}
                                     </p>
                                 </div>
-                                <span className={`tabular text-sm font-semibold ${balances[a.id] < 0 ? 'text-expense' : ''}`}>{money(balances[a.id])}</span>
+                                <span className={`tabular text-sm font-semibold ${balances[a.id] < 0 && !hidden ? 'text-expense' : ''}`}>{show(balances[a.id])}</span>
                             </button>
                             {a.kind === 'depot' && (
                                 <button onClick={() => setValuing(a)} aria-label="Wert aktualisieren" title="Wert aktualisieren" className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line active:bg-ink/5">
@@ -47,9 +50,9 @@ export default function Accounts({ token, me, onMeChanged, accounts, balances, t
                         </li>
                     ))}
                 </ul>
-                <div className="mx-3 mt-1 flex justify-between border-t border-line pt-2 text-sm">
-                    <span className="text-muted">Gesamt</span>
-                    <span className="tabular font-semibold">{money(total)}</span>
+                <div className="mx-3 mt-1 flex items-center justify-between border-t border-line pt-2 text-sm">
+                    <span className="flex items-center gap-1 text-muted">Gesamt<HideToggle className="-my-1.5" /></span>
+                    <span className="tabular font-semibold">{show(total)}</span>
                 </div>
             </Card>
 

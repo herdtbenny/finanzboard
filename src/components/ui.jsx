@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { setHidden, useHidden } from '../shared/privacy.js';
 import { monthLabel, shiftMonth } from '../shared/format.js';
 import { currentMonth } from '../shared/insights.js';
 
@@ -78,6 +79,24 @@ export function Switch({ on, onChange, label }) {
     return (
         <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${on ? 'bg-income' : 'bg-ink/15'}`}>
             <span className={`size-6 rounded-full bg-paper shadow transition-transform ${on ? 'translate-x-5' : ''}`} />
+        </button>
+    );
+}
+
+// Eye button that hides or shows balances everywhere (see shared/privacy.js).
+export function HideToggle({ className = '' }) {
+    const hidden = useHidden();
+    const Icon = hidden ? EyeOff : Eye;
+    return (
+        <button
+            type="button"
+            onClick={() => { haptic(); setHidden(!hidden); }}
+            aria-pressed={hidden}
+            aria-label={hidden ? 'Kontostände zeigen' : 'Kontostände verbergen'}
+            title={hidden ? 'Kontostände zeigen' : 'Kontostände verbergen'}
+            className={`flex size-8 shrink-0 items-center justify-center rounded-full active:opacity-60 ${className}`}
+        >
+            <Icon size={16} />
         </button>
     );
 }

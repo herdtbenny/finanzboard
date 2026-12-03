@@ -6,10 +6,13 @@ import MonthCard from './MonthCard.jsx';
 import { accountNames, TransactionRow } from './Transactions.jsx';
 import { mergeTransfers } from '../shared/transfers.js';
 import { isBooked, today } from '../shared/schedule.js';
-import { Card, CardHeader } from './ui.jsx';
+import { Card, CardHeader, HideToggle } from './ui.jsx';
+import { MASK, useHidden } from '../shared/privacy.js';
 
 export default function Overview({ accounts, balances, series, transactions, month, maxMonth, onMonth, onOpen, onAccount, onNewAccount, goTo }) {
     const [point, setPoint] = useState(null);
+    const hidden = useHidden();
+    const show = (n) => (hidden ? MASK : money(n));
     const total = series[series.length - 1].value;
     const names = accountNames(accounts);
     // Bars share what's on the plus side, so a credit card in the red
@@ -24,11 +27,11 @@ export default function Overview({ accounts, balances, series, transactions, mon
             {/* Hero: total balance and its trend */}
             <section className="rounded-[28px] bg-ink px-5 pt-4 pb-4 text-paper">
                 <div className="flex items-baseline justify-between gap-3">
-                    <p className="text-sm opacity-60">{point ? `Ende ${monthLabel(point.key)}` : 'Gesamtvermögen'}</p>
-                    <p className="tabular text-2xl leading-none font-semibold tracking-tight">{money(point ? point.value : total)}</p>
+                    <p className="flex items-center gap-1 text-sm"><span className="opacity-60">{point ? `Ende ${monthLabel(point.key)}` : 'Gesamtvermögen'}</span><HideToggle className="-my-2 opacity-60" /></p>
+                    <p className="tabular text-2xl leading-none font-semibold tracking-tight">{show(point ? point.value : total)}</p>
                 </div>
                 <div className="mt-3">
-                    <BalanceChart series={series} onActive={setPoint} />
+                    <BalanceChart series={series} onActive={setPoint} hidden={hidden} />
                 </div>
 
                 {/* How the total splits across the accounts */}
@@ -44,7 +47,7 @@ export default function Overview({ accounts, balances, series, transactions, mon
                                                 <span className="truncate opacity-75">{a.name}</span>
                                                 <span className="flex shrink-0 items-baseline gap-2">
                                                     <span className="tabular text-xs opacity-45">{Math.round(share * 100)} %</span>
-                                                    <span className={`tabular font-semibold ${balances[a.id] < 0 ? 'text-expense' : ''}`}>{money(balances[a.id])}</span>
+                                                    <span className={`tabular font-semibold ${balances[a.id] < 0 && !hidden ? 'text-expense' : ''}`}>{show(balances[a.id])}</span>
                                                 </span>
                                             </span>
                                             <span className="mt-1.5 block h-1.5 rounded-full bg-paper/12">

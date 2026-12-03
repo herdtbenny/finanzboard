@@ -20,7 +20,8 @@ const axisLabel = (v) => (Math.abs(v) >= 1000
 // Total balance at each month end, drawn inside the dark hero card with a
 // value scale on the right and month labels below. Touch or hover moves a
 // readout along the line; without it, the readout shows the latest value.
-export default function BalanceChart({ series, onActive }) {
+// `hidden` drops the value scale and the amounts read out to screen readers.
+export default function BalanceChart({ series, onActive, hidden }) {
     const [active, setActive] = useState(null);
     const values = series.map((p) => p.value);
     const ticks = niceTicks(Math.min(...values), Math.max(...values));
@@ -52,7 +53,7 @@ export default function BalanceChart({ series, onActive }) {
                 onPointerUp={(e) => e.pointerType !== 'mouse' && leave()}
                 onPointerLeave={leave}
                 role="img"
-                aria-label={`Vermögensverlauf: ${series.map((p) => `${monthLabel(p.key)} ${money(p.value)}`).join(', ')}`}
+                aria-label={hidden ? 'Vermögensverlauf' : `Vermögensverlauf: ${series.map((p) => `${monthLabel(p.key)} ${money(p.value)}`).join(', ')}`}
             >
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
                     <defs>
@@ -87,7 +88,7 @@ export default function BalanceChart({ series, onActive }) {
             {/* Value scale */}
             <div className="relative h-20 w-9 text-[10px] opacity-50">
                 {ticks.map((t) => (
-                    <span key={t} className="tabular absolute right-0 -translate-y-1/2" style={{ top: `${y(t)}%` }}>{axisLabel(t)}</span>
+                    <span key={t} className="tabular absolute right-0 -translate-y-1/2" style={{ top: `${y(t)}%` }}>{hidden ? '•••' : axisLabel(t)}</span>
                 ))}
             </div>
 

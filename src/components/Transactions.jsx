@@ -6,6 +6,7 @@ import { isNeutral } from '../shared/categories.js';
 import { mergeTransfers, transferTitle } from '../shared/transfers.js';
 import { bookingsFor, isBooked, occurrencesIn } from '../shared/schedule.js';
 import { MonthSwitch, PageTitle } from './ui.jsx';
+import { MASK, useHidden } from '../shared/privacy.js';
 
 const PAGE = 80;
 
@@ -68,6 +69,7 @@ export function accountNames(accounts) {
 // Months go on without end: standing orders show in every month ahead, also
 // past the month they are booked up to (`projected`, opening the order).
 export default function Transactions({ transactions, recurrings, accounts, balances, pending, month, onMonth, filter, onClearFilter, account, onAccount, onOpen, onOpenRecurring }) {
+    const hidden = useHidden();
     const [query, setQuery] = useState('');
     // 'all' | 'out' | 'in'
     const [type, setType] = useState('all');
@@ -191,8 +193,8 @@ export default function Transactions({ transactions, recurrings, accounts, balan
                 </span>
                 {account && (
                     <span>
-                        Kontostand <span className="tabular font-semibold text-ink">{money(balances[account])}</span>
-                        {Math.abs(pending[account]) > 0.005 && <> · vorgemerkt <span className="tabular font-medium">{pending[account] > 0 ? '+' : ''}{money(pending[account])}</span></>}
+                        Kontostand <span className="tabular font-semibold text-ink">{hidden ? MASK : money(balances[account])}</span>
+                        {!hidden && Math.abs(pending[account]) > 0.005 && <> · vorgemerkt <span className="tabular font-medium">{pending[account] > 0 ? '+' : ''}{money(pending[account])}</span></>}
                     </span>
                 )}
             </p>
