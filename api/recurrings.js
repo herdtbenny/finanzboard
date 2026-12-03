@@ -63,12 +63,10 @@ export default async function handler(req, res) {
         last_date: null,
     };
     try {
-        // A changed start date starts the schedule over; otherwise keep what
-        // was booked up to today and book what lies ahead anew.
-        if (old) {
-            const kept = await dropAhead(client, old);
-            row.last_date = old.start_date === row.start_date ? kept : null;
-        }
+        // Keep what was booked up to today and book what lies ahead anew —
+        // also with a changed start date: starting over would book every past
+        // occurrence a second time (under new dates, so new ids).
+        if (old) row.last_date = await dropAhead(client, old);
         const { error } = await client.from('recurrings').upsert(row);
         if (error) throw error;
         await bookDue(client, userId);

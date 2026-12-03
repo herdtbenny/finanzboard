@@ -23,8 +23,10 @@ export async function api(path, token, { method = 'GET', body } = {}) {
         },
         body: body ? JSON.stringify(body) : undefined,
     });
+    // Only while still signed in: an answer arriving after Abmelden must not
+    // store a token again.
     const renewed = res.headers.get('X-Session-Token');
-    if (renewed && token) saveToken(renewed);
+    if (renewed && token && loadToken()) saveToken(renewed);
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && !path.startsWith('login')) throw new Unauthorized(`${path}: ${data.reason || 'Nicht angemeldet'}`);
     if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);

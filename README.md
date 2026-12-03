@@ -32,13 +32,19 @@ auf dem Handy als App installierbar („Zum Home-Bildschirm“).
   gespeichert, die zusammengehören, und in der Liste als eine Zeile gezeigt. Zählt weder als
   Einnahme noch als Ausgabe.
 - **Vorgemerkt / Noch nicht bezahlt**: Ein Umsatz mit Datum in der Zukunft oder mit dem Schalter
-  „Noch nicht bezahlt“ steht in den Umsätzen und zählt im Monat mit, aber noch **nicht zum
+  „Noch nicht bezahlt“ steht in den Umsätzen, zählt aber weder im Monat noch **zum
   Kontostand**. Zukünftige zählen automatisch ab ihrem Tag, nicht bezahlte erst nach „Bezahlt“ im
-  Formular. Die Übersicht zeigt sie in der Karte „Vorgemerkt“ und den Stand danach.
+  Formular.
 - **Daueraufträge**: „Wiederholen“ im Formular oder unter Analyse → Daueraufträge. Sie werden
   31 Tage im Voraus gebucht (also vorgemerkt) und zählen an ihrem Tag. Das passiert beim Öffnen der
   App und täglich per Cron (`api/_recurring.js`). Ändern oder Beenden setzt die vorgemerkten
   Buchungen neu bzw. entfernt sie; eine einzelne vorgemerkte Buchung zu löschen, setzt sie aus.
+  Gebuchtes bis heute bleibt immer stehen, auch wenn das Startdatum geändert wird.
+- **Rückzahlungen**: Ein Plus unter einer Ausgaben-Kategorie (z. B. der Anteil eines Freundes unter
+  „Essen gehen“) senkt diese Ausgaben, statt als Einnahme zu zählen. Kommt in einem Monat mehr
+  zurück, als dort ausgegeben wurde, zählt der Rest als Einnahme.
+- **Konto oder Depot** wird beim Anlegen gewählt und lässt sich danach nicht mehr umstellen.
+- **Abmelden** beendet die Sitzung auf allen Geräten.
 - **Umsätze nach Konto filtern**: Auswahl „Alle Konten“ in Umsätze, oder ein Konto in der
   Übersicht antippen. Dann zeigt die Liste den Kontoauszug mit Kontostand.
 - `api/_lib.js`: Login-Prüfung, Supabase-Client · `api/login.js`: Anmeldung mit Sperre nach Fehlversuchen

@@ -12,8 +12,15 @@ export default function App() {
     const [kicked, setKicked] = useState('');
 
     const login = (t) => { saveToken(t); setToken(t); setKicked(''); };
-    // `reason` only when the server refused; the Abmelden button passes a click event.
-    const logout = useCallback((reason) => { saveToken(''); setToken(''); setMe(null); setKicked(typeof reason === 'string' ? reason : ''); }, []);
+    // `reason` only when the server refused; the Abmelden button passes a
+    // click event and also ends the session on the server (all devices).
+    const logout = useCallback((reason) => {
+        const refused = typeof reason === 'string';
+        const old = loadToken();
+        saveToken('');
+        if (!refused && old) api('me', old, { method: 'DELETE' }).catch(() => {});
+        setToken(''); setMe(null); setKicked(refused ? reason : '');
+    }, []);
 
     const loadMe = useCallback(() => api('me', token).then(setMe), [token]);
 

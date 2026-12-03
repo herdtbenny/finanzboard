@@ -22,8 +22,12 @@ export const incomeCategories = () => [...INCOME_CATEGORIES.slice(0, -1), ...own
 export const NEUTRAL_CATEGORIES = ['Umbuchung', 'Investieren', 'Kontostand', 'Wertänderung'];
 export const isNeutral = (t) => NEUTRAL_CATEGORIES.includes(t.category);
 
-// Everything else is simple: money in is income, money out is expense —
-// also money coming back under an expense category (a friend's share).
+// Money out is an expense. Money in is income — unless it is booked under an
+// expense category: then it is money coming back (a friend's share of the
+// dinner, a return) and lowers that category's expenses instead. "Sonstiges"
+// is in both lists and stays income.
+export const isRefund = (t) => t.amount > 0 && !isNeutral(t)
+    && expenseCategories().includes(t.category) && !incomeCategories().includes(t.category);
 
 // Keyword rules for names never used before, matched against counterparty +
 // purpose (case-insensitive; keywords up to 3 letters only as whole words).
@@ -84,7 +88,7 @@ export function categoryMemory(transactions) {
 
 // Categories for the form, most used first. Expenses: only expense
 // categories. Income: the income categories, then the expense ones (e.g. a
-// friend's share for a gift) — it still counts as income.
+// friend's share of a dinner) — those lower that expense (see isRefund).
 export function categoryOptions(transactions, kind) {
     const usage = {};
     for (const t of transactions) {

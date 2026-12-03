@@ -39,10 +39,12 @@ export function relative(iso) {
 // Today in German time, as YYYY-MM-DD.
 export { today as todayIso } from './schedule.js';
 
-// "1.234,5" / "1234.50" / "12,-" → number, NaN if unreadable.
+// "1.234,5" / "1234.50" / "12,-" → number, NaN if unreadable. Dots before
+// groups of three digits are thousands ("1.234" = 1234, as in German),
+// otherwise a decimal point ("12.50").
 export function parseAmount(text) {
     let s = String(text).trim().replace(/\s|€|-$/g, '');
-    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    if (s.includes(',') || /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
     return s ? Number(s) : NaN;
 }
 

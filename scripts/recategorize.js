@@ -3,7 +3,7 @@
 // depot account. Dry run by default.
 //
 //   node scripts/recategorize.js <Person>                 → shows what would change
-//   node scripts/recategorize.js <Person> --write [Depotname]   → writes (needs migration 004)
+//   node scripts/recategorize.js <Person> --write [Depotname]   → writes
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';

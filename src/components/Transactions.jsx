@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { ArrowLeftRight, ChevronDown, Clock, Repeat, Search, TrendingUp, X } from 'lucide-react';
 import { CategoryIcon } from '../shared/categoryIcons.jsx';
 import { dayLabel, money, monthKey } from '../shared/format.js';
-import { isNeutral } from '../shared/categories.js';
+import { isNeutral, isRefund } from '../shared/categories.js';
+import { summarize } from '../shared/insights.js';
 import { mergeTransfers, transferTitle } from '../shared/transfers.js';
 import { bookingsFor, isBooked, occurrencesIn } from '../shared/schedule.js';
 import { MonthSwitch, PageTitle } from './ui.jsx';
@@ -96,11 +97,12 @@ export default function Transactions({ transactions, recurrings, accounts, balan
     }, [all, account]);
     const list = useMemo(() => {
         // Transfers and corrections are neither; they only show under "Alle".
-        // Every plus is income, every minus an expense.
+        // Money coming back under an expense category shows with the expenses.
         const ofType = (t) => {
             if (type === 'all') return true;
             if (t.transfer || t.whole || isNeutral(t)) return false;
-            return type === 'in' ? t.amount > 0 : t.amount < 0;
+            const out = t.amount < 0 || isRefund(t);
+            return type === 'in' ? !out : out;
         };
         if (q) return base.filter((t) => ofType(t) && `${t.counterparty} ${t.purpose} ${t.category} ${String(Math.abs(t.amount)).replace('.', ',')}`.toLowerCase().includes(q));
         return base.filter((t) => ofType(t) && monthKey(t.booking_date) === month && (!filter || t.category === filter));
@@ -115,16 +117,9 @@ export default function Transactions({ transactions, recurrings, accounts, balan
         if (last?.date === t.booking_date) { last.items.push(t); last.sum += value; } else days.push({ date: t.booking_date, items: [t], sum: value });
     }
     // The line above the list: income and expenses, reckoned like the month
-    // card (transfers and corrections left out); in
-    // an account's statement, how much that account changed instead.
-    let income = 0;
-    let expenses = 0;
-    for (const t of list) {
-        if (!counts(t)) continue;
-        if (t.transfer || t.whole || isNeutral(t)) continue;
-        if (t.amount > 0) income += t.amount;
-        else expenses -= t.amount;
-    }
+    // card (transfers and corrections left out, money back lowers expenses);
+    // in an account's statement, how much that account changed instead.
+    const { in: income, out: expenses } = summarize(list.filter((t) => counts(t) && !t.transfer && !t.whole));
     const bookedCount = list.filter(counts).length;
     const change = list.reduce((s, t) => s + (t.transfer || !counts(t) ? 0 : t.amount), 0);
 

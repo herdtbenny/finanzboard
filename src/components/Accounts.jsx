@@ -66,12 +66,12 @@ export default function Accounts({ token, me, onMeChanged, accounts, balances, t
                     <Download size={17} /> Umsätze als CSV exportieren
                 </button>
                 <button onClick={onLogout} className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-sm font-medium text-muted active:bg-ink/5">
-                    <LogOut size={17} /> Abmelden
+                    <LogOut size={17} /> Abmelden <span className="font-normal">· auf allen Geräten</span>
                 </button>
             </Card>
 
             {valuing && (
-                <DepotValueSheet account={valuing} balance={balances[valuing.id]} onSave={onSaveTransactions} onClose={() => setValuing(null)} />
+                <DepotValueSheet account={valuing} balance={balances[valuing.id]} transactions={transactions} onSave={onSaveTransactions} onClose={() => setValuing(null)} />
             )}
 
             {editing && (
@@ -91,7 +91,9 @@ export function AccountSheet({ account, count, onSave, onDelete, onClose }) {
     const [name, setName] = useState(account.name || '');
     const [opening, setOpening] = useState(account.id ? amountInput(account.opening_balance) : '');
     const [negative, setNegative] = useState(Number(account.opening_balance) < 0);
+    // Konto or Depot is chosen when creating; an existing account keeps it.
     const [kind, setKind] = useState(account.kind || 'cash');
+    const kindFixed = Boolean(account.id);
     const [busy, setBusy] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [error, setError] = useState('');
@@ -119,9 +121,7 @@ export function AccountSheet({ account, count, onSave, onDelete, onClose }) {
             name,
             kind,
             // A depot's value is set via "Wert aktualisieren", not here.
-            opening_balance: kind === 'depot'
-                ? (account.id && account.kind === 'depot' ? Number(account.opening_balance) || 0 : 0)
-                : negative ? -Math.abs(value) : Math.abs(value),
+            opening_balance: kind === 'depot' ? Number(account.opening_balance) || 0 : negative ? -Math.abs(value) : Math.abs(value),
             sort_order: account.id ? account.sort_order : count,
         }));
     }
@@ -149,11 +149,12 @@ export function AccountSheet({ account, count, onSave, onDelete, onClose }) {
                 <Field label="Art" group>
                     <div className="grid grid-cols-2 rounded-full border border-line bg-card p-1">
                         {[['cash', 'Konto'], ['depot', 'Depot']].map(([k, label]) => (
-                            <button key={k} type="button" onClick={() => setKind(k)} className={`rounded-full py-2 text-sm font-medium ${kind === k ? 'bg-ink text-paper' : 'text-muted'}`}>
+                            <button key={k} type="button" onClick={() => setKind(k)} disabled={kindFixed && kind !== k} className={`rounded-full py-2 text-sm font-medium disabled:opacity-30 ${kind === k ? 'bg-ink text-paper' : 'text-muted'}`}>
                                 {label}
                             </button>
                         ))}
                     </div>
+                    {kindFixed && <span className="mt-1 block px-1 text-xs text-muted">Die Art lässt sich nach dem Anlegen nicht mehr ändern.</span>}
                     {kind === 'depot' && (
                         <span className="mt-1 block px-1 text-xs text-muted">
                             Umbuchungen hierher zählen als Investieren. Den aktuellen Wert trägst du per „Wert aktualisieren“ ein.
@@ -176,15 +177,20 @@ export function AccountSheet({ account, count, onSave, onDelete, onClose }) {
     );
 }
 
-// Sets a depot to its current value: books the difference to the computed
-// balance as "Wertänderung" (neither income nor expense).
-function DepotValueSheet({ account, balance, onSave, onClose }) {
+// Sets a depot to its value on a day: books the difference to the balance
+// computed for that day as "Wertänderung" (neither income nor expense).
+// Against that day's balance, not today's — bookings after it (a Sparplan)
+// would otherwise count twice.
+function DepotValueSheet({ account, balance, transactions, onSave, onClose }) {
     const [value, setValue] = useState(amountInput(balance));
     const [date, setDate] = useState(todayIso());
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const target = parseAmount(value);
-    const diff = Math.round((target - balance) * 100) / 100;
+    const before = transactions
+        .filter((t) => t.account_id === account.id && !t.pending && t.booking_date <= date)
+        .reduce((s, t) => s + t.amount, Number(account.opening_balance) || 0);
+    const diff = Math.round((target - before) * 100) / 100;
 
     async function save(e) {
         e.preventDefault();
