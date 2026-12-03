@@ -1,21 +1,5 @@
 import { useState } from 'react';
-import { money, monthLabel } from '../shared/format.js';
-
-// Round step for about `count` gridlines: 1, 2, 2.5 or 5 × 10^n.
-function niceTicks(min, max, count = 3) {
-    const raw = (max - min || Math.abs(max) || 1) / count;
-    const pow = 10 ** Math.floor(Math.log10(raw));
-    const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw);
-    const lo = Math.floor(min / step) * step;
-    const hi = Math.ceil(max / step) * step || step;
-    const ticks = [];
-    for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v * 100) / 100);
-    return ticks;
-}
-
-const axisLabel = (v) => (Math.abs(v) >= 1000
-    ? `${(v / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k`
-    : v.toLocaleString('de-DE', { maximumFractionDigits: 0 }));
+import { axisLabel, money, monthLabel, niceTicks } from '../shared/format.js';
 
 // Total balance at each month end, drawn inside the dark hero card with a
 // value scale on the right and month labels below. Touch or hover moves a

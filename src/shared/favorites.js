@@ -10,14 +10,15 @@ const median = (list) => {
 // Quick entries for the + form: the names booked most often in the last
 // `days`, each with what it usually is — direction, category and account of
 // the latest booking, the amount as the median of the last five (so one big
-// shop doesn't set the usual one). Transfers and corrections are left out;
-// a name needs at least two bookings. `transactions` newest first.
+// shop doesn't set the usual one). Transfers, standing-order bookings and
+// corrections are left out; a name needs at least two bookings. `transactions`
+// newest first.
 export function favorites(transactions, n = 6, days = 120) {
     const now = today();
     const since = addDays(now, -days);
     const groups = new Map();
     for (const t of transactions) {
-        if (t.booking_date < since || !isBooked(t, now) || t.transfer_id || isNeutral(t)) continue;
+        if (t.booking_date < since || !isBooked(t, now) || t.transfer_id || t.recurring_id || isNeutral(t)) continue;
         const key = (t.counterparty || '').trim().toLowerCase();
         if (!key) continue;
         if (!groups.has(key)) groups.set(key, { latest: t, count: 0, amounts: [] });

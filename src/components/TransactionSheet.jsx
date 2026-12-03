@@ -59,6 +59,9 @@ export default function TransactionSheet({
     const investing = kind === 'transfer' && accounts.find((a) => a.id === toAccountId)?.kind === 'depot';
     const transferCategory = investing ? 'Investieren' : 'Umbuchung';
     const shownCategory = category || suggested;
+    // The quick chips follow the picked category: once one is chosen, only
+    // favourites of that category stay; before that, all of them show.
+    const shownFavorites = category ? favorites.filter((f) => f.category === category) : favorites;
     const valid = Number.isFinite(value) && value !== 0 && accountId && date && (!transfer || (toAccountId && toAccountId !== accountId));
     // Editing can't turn a transfer into a single booking or back.
     const kindLocked = (k) => editing && !isRecurring && (k === 'transfer') !== (initialKind === 'transfer');
@@ -168,7 +171,6 @@ export default function TransactionSheet({
     // and the close button; save submits the form from outside it.
     const headerActions = (
         <>
-            {canScan && scanner.button}
             {editing && (
                 <DeleteButton
                     onClick={remove}
@@ -182,14 +184,25 @@ export default function TransactionSheet({
     );
 
     return (
-        <Sheet full title={title} action={headerActions} onClose={onClose} footer={<SaveButton form="transaction-form" disabled={!valid} busy={busy} wide />}>
+        <Sheet
+            full
+            title={title}
+            action={headerActions}
+            onClose={onClose}
+            footer={
+                <div className="space-y-2">
+                    {canScan && scanner.button}
+                    <SaveButton form="transaction-form" disabled={!valid} busy={busy} wide />
+                </div>
+            }
+        >
             <form id="transaction-form" onSubmit={save} className="space-y-4 pb-4">
                 {canScan && scanner.status}
 
                 {/* Favourites: the most booked names, one tap fills the form */}
-                {canScan && favorites.length > 0 && (
+                {canScan && shownFavorites.length > 0 && (
                     <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-                        {favorites.map((f) => {
+                        {shownFavorites.map((f) => {
                             const on = counterparty === f.name;
                             return (
                                 <button

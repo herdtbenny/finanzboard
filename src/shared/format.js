@@ -51,4 +51,22 @@ export function parseAmount(text) {
 // Number → what goes back into an input field: "12,5".
 export const amountInput = (n) => (n || n === 0 ? Math.abs(n).toFixed(2).replace('.', ',') : '');
 
+// Round step for about `count` gridlines: 1, 2, 2.5 or 5 × 10^n. Shared by the
+// charts for their value scale.
+export function niceTicks(min, max, count = 3) {
+    const raw = (max - min || Math.abs(max) || 1) / count;
+    const pow = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw);
+    const lo = Math.floor(min / step) * step;
+    const hi = Math.ceil(max / step) * step || step;
+    const ticks = [];
+    for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v * 100) / 100);
+    return ticks;
+}
+
+// A scale value, short: "1,2k" above a thousand, else the plain number.
+export const axisLabel = (v) => (Math.abs(v) >= 1000
+    ? `${(v / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k`
+    : v.toLocaleString('de-DE', { maximumFractionDigits: 0 }));
+
 export const newId = () => crypto.randomUUID();

@@ -7,8 +7,8 @@ const shortDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('de-DE
 
 // Reads a photographed receipt in the browser (Tesseract) and hands
 // { amount, date, shop } to onResult; nothing is saved here. Returns the
-// button (for the sheet's header) and the status (progress, what was found)
-// for the form, so both can sit where they fit.
+// button (full width, sits above Save) and the status (progress, what was
+// found) for the form, so both can sit where they fit.
 export function useReceiptScanner({ known, onResult }) {
     const [progress, setProgress] = useState(null);
     const [text, setText] = useState('');
@@ -46,9 +46,9 @@ export function useReceiptScanner({ known, onResult }) {
                 type="button"
                 disabled={busy}
                 onClick={() => fileRef.current?.click()}
-                className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm font-medium active:bg-ink/5 disabled:opacity-50"
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-line bg-card text-[15px] font-medium active:bg-ink/5 disabled:opacity-50"
             >
-                <Camera size={16} /> Kassenzettel
+                <Camera size={18} /> Kassenzettel scannen
             </button>
             <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={onPhoto} className="hidden" />
         </>

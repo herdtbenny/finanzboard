@@ -1,4 +1,4 @@
-import { money, monthLabel, shiftMonth } from '../shared/format.js';
+import { axisLabel, money, monthLabel, niceTicks, shiftMonth } from '../shared/format.js';
 import { currentMonth, monthSummary } from '../shared/insights.js';
 
 const MONTHS = 6;
@@ -15,6 +15,10 @@ export default function MonthChart({ transactions, month, onSelect }) {
 
     const totals = Object.fromEntries(keys.map((k) => [k, monthSummary(transactions, k)]));
     const max = Math.max(1, ...keys.flatMap((k) => [totals[k].in, totals[k].out]));
+    // A value scale from 0 to a round top; bars and gridlines share it.
+    const ticks = niceTicks(0, max);
+    const top = ticks[ticks.length - 1];
+    const y = (v) => (1 - v / top) * 100;
 
     return (
         <section className="rounded-[28px] border border-line bg-card p-5">
@@ -26,33 +30,48 @@ export default function MonthChart({ transactions, month, onSelect }) {
                 </div>
             </div>
 
-            <div className="relative h-36">
-                <div className="absolute inset-x-0 top-0 border-t border-dashed border-line" />
-                <span className="tabular absolute right-0 -top-4 text-[10px] text-muted">{money(max)}</span>
-                <div className="absolute inset-x-0 bottom-0 border-t border-line" />
-                <div className="flex h-full items-end">
-                    {keys.map((k) => {
-                        const active = k === month;
-                        return (
-                            <button
-                                key={k}
-                                onClick={() => onSelect(k)}
-                                aria-label={`${monthLabel(k)}: Einnahmen ${money(totals[k].in)}, Ausgaben ${money(totals[k].out)}`}
-                                className={`flex h-full flex-1 items-end justify-center gap-[2px] rounded-full transition-opacity ${active ? '' : 'opacity-30'}`}
-                            >
-                                <span className="w-3 rounded-t-[4px] bg-income sm:w-4" style={{ height: `${(totals[k].in / max) * 100}%` }} />
-                                <span className="w-3 rounded-t-[4px] bg-expense sm:w-4" style={{ height: `${(totals[k].out / max) * 100}%` }} />
-                            </button>
-                        );
-                    })}
+            <div className="grid grid-cols-[1fr_auto] gap-x-2">
+                <div>
+                    <div className="relative h-36">
+                        {ticks.map((t) => (
+                            <div
+                                key={t}
+                                className={`absolute inset-x-0 border-t ${t === 0 ? 'border-line' : 'border-dashed border-line/60'}`}
+                                style={{ top: `${y(t)}%` }}
+                            />
+                        ))}
+                        <div className="relative flex h-full items-end">
+                            {keys.map((k) => {
+                                const active = k === month;
+                                return (
+                                    <button
+                                        key={k}
+                                        onClick={() => onSelect(k)}
+                                        aria-label={`${monthLabel(k)}: Einnahmen ${money(totals[k].in)}, Ausgaben ${money(totals[k].out)}`}
+                                        className={`flex h-full flex-1 items-end justify-center gap-[2px] rounded-full transition-opacity ${active ? '' : 'opacity-30'}`}
+                                    >
+                                        <span className="w-3 rounded-t-[4px] bg-income sm:w-4" style={{ height: `${(totals[k].in / top) * 100}%` }} />
+                                        <span className="w-3 rounded-t-[4px] bg-expense sm:w-4" style={{ height: `${(totals[k].out / top) * 100}%` }} />
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <div className="mt-2 flex">
+                        {keys.map((k) => (
+                            <span key={k} className={`flex-1 text-center text-xs ${k === month ? 'font-medium' : 'text-muted'}`}>
+                                {monthLabel(k, { month: 'short' }).replace('.', '')}
+                            </span>
+                        ))}
+                    </div>
                 </div>
-            </div>
-            <div className="mt-2 flex">
-                {keys.map((k) => (
-                    <span key={k} className={`flex-1 text-center text-xs ${k === month ? 'font-medium' : 'text-muted'}`}>
-                        {monthLabel(k, { month: 'short' }).replace('.', '')}
-                    </span>
-                ))}
+
+                {/* Value scale */}
+                <div className="relative h-36 w-7 text-[10px] text-muted">
+                    {ticks.map((t) => (
+                        <span key={t} className="tabular absolute right-0 -translate-y-1/2" style={{ top: `${y(t)}%` }}>{axisLabel(t)}</span>
+                    ))}
+                </div>
             </div>
         </section>
     );
