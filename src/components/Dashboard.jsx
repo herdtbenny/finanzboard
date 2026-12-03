@@ -3,6 +3,7 @@ import { api, Unauthorized } from '../api.js';
 import { categoryMemory, categoryOf, categoryOptions, setCustomCategories } from '../shared/categories.js';
 import { monthKey } from '../shared/format.js';
 import { balanceSeries, currentMonth } from '../shared/insights.js';
+import { favorites as findFavorites } from '../shared/favorites.js';
 import { isBooked, today } from '../shared/schedule.js';
 import Overview from './Overview.jsx';
 import Transactions from './Transactions.jsx';
@@ -132,6 +133,7 @@ export default function Dashboard({ token, me, onMeChanged, onLogout }) {
         return Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 300);
     }, [transactions]);
     const memory = useMemo(() => categoryMemory(transactions), [transactions]);
+    const favorites = useMemo(() => findFavorites(transactions), [transactions]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const options = useMemo(() => ({ in: categoryOptions(transactions, 'in'), out: categoryOptions(transactions, 'out') }), [transactions, data?.categories]);
 
@@ -192,6 +194,7 @@ export default function Dashboard({ token, me, onMeChanged, onLogout }) {
                     lastAccountId={lastAccountId}
                     counterparties={counterparties}
                     memory={memory}
+                    favorites={favorites}
                     optionsFor={(kind) => options[kind]}
                     onSaveTransactions={saveTransactions}
                     onDeleteTransaction={deleteTransaction}

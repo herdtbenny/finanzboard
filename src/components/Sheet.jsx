@@ -4,7 +4,9 @@ import { Check, Trash2, X } from 'lucide-react';
 
 // Bottom sheet on phones, centred card on wide screens. Rendered into <body>
 // so an animated (transformed) page around it can't trap it under the tab bar.
-export default function Sheet({ title, action, onClose, children }) {
+// `full`: covers the whole screen instead, with `footer` (e.g. a wide save
+// button) pinned to the bottom.
+export default function Sheet({ title, action, onClose, children, full, footer }) {
     useEffect(() => {
         const onKey = (e) => e.key === 'Escape' && onClose();
         document.addEventListener('keydown', onKey);
@@ -24,6 +26,37 @@ export default function Sheet({ title, action, onClose, children }) {
         };
     }, []);
 
+    const bar = (
+        <div className="flex items-center justify-between gap-3">
+            <h2 className="min-w-0 truncate text-lg font-semibold">{title}</h2>
+            <div className="flex shrink-0 items-center gap-2">
+                {action}
+                <button type="button" onClick={onClose} aria-label="Schließen" className="flex size-9 items-center justify-center rounded-full border border-line bg-card">
+                    <X size={16} />
+                </button>
+            </div>
+        </div>
+    );
+
+    if (full) {
+        return createPortal(
+            <div className="sheet-in fixed inset-0 z-30 flex flex-col bg-paper">
+                <div className="pt-safe border-b border-line/60 px-4 pb-2">
+                    <div className="mx-auto max-w-lg">{bar}</div>
+                </div>
+                <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-4">
+                    <div className="mx-auto max-w-lg">{children}</div>
+                </div>
+                {footer && (
+                    <div className="pb-safe border-t border-line/60 px-4 pt-3">
+                        <div className="mx-auto max-w-lg">{footer}</div>
+                    </div>
+                )}
+            </div>,
+            document.body,
+        );
+    }
+
     return createPortal(
         <div className="fade-in fixed inset-0 z-30 flex overscroll-none items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
             <div
@@ -31,15 +64,7 @@ export default function Sheet({ title, action, onClose, children }) {
                 className={`sheet-in pb-safe w-full max-h-[92dvh] max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] bg-paper px-4 pt-3 sm:rounded-[28px]`}
             >
                 <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
-                <div className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between gap-3 bg-paper px-4 py-1">
-                    <h2 className="min-w-0 truncate text-lg font-semibold">{title}</h2>
-                    <div className="flex shrink-0 items-center gap-2">
-                        {action}
-                        <button onClick={onClose} aria-label="Schließen" className="flex size-9 items-center justify-center rounded-full border border-line bg-card">
-                            <X size={16} />
-                        </button>
-                    </div>
-                </div>
+                <div className="sticky top-0 z-10 -mx-4 mb-4 bg-paper px-4 py-1">{bar}</div>
                 {children}
             </div>
         </div>,
@@ -62,11 +87,13 @@ export function Field({ label, group, children }) {
 
 export const inputClass = 'w-full rounded-2xl border border-line bg-card px-4 py-3 text-base outline-none focus:border-ink';
 
-// The sheets' top bar buttons. Save submits the form with id `form` from
-// outside it; delete asks once (`confirm` shows `confirmText`) before it acts.
-export function SaveButton({ form, disabled, busy, done }) {
+// The sheets' buttons. Save submits the form with id `form` from outside it
+// (`wide`: full width, for a footer); delete asks once (`confirm` shows
+// `confirmText`) before it acts.
+export function SaveButton({ form, disabled, busy, done, wide }) {
+    const size = wide ? 'h-13 w-full justify-center text-base font-semibold' : 'h-9 px-4 text-sm font-medium';
     return (
-        <button type="submit" form={form} disabled={disabled || busy} className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-medium text-paper disabled:opacity-40">
+        <button type="submit" form={form} disabled={disabled || busy} className={`flex items-center gap-1.5 rounded-full bg-ink text-paper disabled:opacity-40 ${size}`}>
             {done ? <><Check size={16} /> Gespeichert</> : busy ? 'Speichern …' : 'Speichern'}
         </button>
     );

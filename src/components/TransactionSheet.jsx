@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowDown, Clock, Repeat } from 'lucide-react';
 import { categorize, FALLBACK, NEUTRAL_CATEGORIES } from '../shared/categories.js';
-import { amountInput, newId, parseAmount, todayIso } from '../shared/format.js';
+import { amountInput, money, newId, parseAmount, todayIso } from '../shared/format.js';
+import { CategoryIcon } from '../shared/categoryIcons.jsx';
 import { today } from '../shared/schedule.js';
 import { REPEATS } from '../shared/repeat.js';
 import Sheet, { DeleteButton, Field, inputClass, SaveButton } from './Sheet.jsx';
@@ -20,7 +21,7 @@ const KINDS = [['out', 'Ausgabe', 'bg-expense text-white'], ['in', 'Einnahme', '
 // "Noch nicht bezahlt" (pending) keeps an entry out of the balance until it's
 // marked as paid; a date ahead does the same until that day.
 export default function TransactionSheet({
-    entry, recurring, accounts, lastAccountId, counterparties, memory, optionsFor,
+    entry, recurring, accounts, lastAccountId, counterparties, memory, optionsFor, favorites = [],
     onSaveTransactions, onDeleteTransaction, onSaveRecurring, onDeleteRecurring, onClose,
 }) {
     const isRecurring = Boolean(recurring);
@@ -43,6 +44,7 @@ export default function TransactionSheet({
     const [busy, setBusy] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [error, setError] = useState('');
+    const amountRef = useRef(null);
 
     const transfer = kind === 'transfer';
     const value = parseAmount(amount);
@@ -74,6 +76,19 @@ export default function TransactionSheet({
         if (r.shop) setCounterparty(r.shop);
         if (r.date) setDate(r.date);
         setCategory(null);
+    }
+
+    // A favourite fills everything; the amount is selected to check or retype.
+    function applyFavorite(f) {
+        setKind(f.kind);
+        setAmount(amountInput(f.amount));
+        setCounterparty(f.name);
+        setCategory(f.category);
+        if (accounts.some((a) => a.id === f.accountId)) setAccountId(f.accountId);
+        // Focus right in the tap (iOS only opens the keyboard then), select
+        // once the new amount is rendered.
+        amountRef.current?.focus();
+        requestAnimationFrame(() => amountRef.current?.select());
     }
 
     const scanner = useReceiptScanner({ known: counterparties, onResult: applyReceipt });
@@ -163,14 +178,35 @@ export default function TransactionSheet({
                     label={isRecurring ? 'Dauerauftrag beenden' : 'Löschen'}
                 />
             )}
-            <SaveButton form="transaction-form" disabled={!valid} busy={busy} />
         </>
     );
 
     return (
-        <Sheet title={title} action={headerActions} onClose={onClose}>
+        <Sheet full title={title} action={headerActions} onClose={onClose} footer={<SaveButton form="transaction-form" disabled={!valid} busy={busy} wide />}>
             <form id="transaction-form" onSubmit={save} className="space-y-4 pb-4">
                 {canScan && scanner.status}
+
+                {/* Favourites: the most booked names, one tap fills the form */}
+                {canScan && favorites.length > 0 && (
+                    <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+                        {favorites.map((f) => {
+                            const on = counterparty === f.name;
+                            return (
+                                <button
+                                    key={f.name}
+                                    type="button"
+                                    onClick={() => applyFavorite(f)}
+                                    aria-pressed={on}
+                                    className={`flex shrink-0 items-center gap-1.5 rounded-full border py-1.5 pr-3 pl-1.5 text-sm ${on ? 'border-ink bg-ink text-paper' : 'border-line bg-card'}`}
+                                >
+                                    <CategoryIcon category={f.category} size="xs" />
+                                    <span className="max-w-[8rem] truncate font-medium">{f.name}</span>
+                                    <span className={`tabular ${on ? '' : 'text-muted'}`}>{f.kind === 'in' ? '+' : ''}{money(f.amount)}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
 
                 <div className="grid grid-cols-3 rounded-full border border-line bg-card p-1">
                     {KINDS.map(([k, label, active]) => (
@@ -189,6 +225,7 @@ export default function TransactionSheet({
                 <div className="flex items-baseline justify-center gap-2 py-2">
                     {!transfer && <span className={`text-4xl font-semibold ${kind === 'out' ? 'text-expense' : 'text-income'}`}>{kind === 'out' ? '−' : '+'}</span>}
                     <input
+                        ref={amountRef}
                         inputMode="decimal"
                         placeholder="0,00"
                         value={amount}
