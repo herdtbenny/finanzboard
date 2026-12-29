@@ -21,3 +21,6 @@ export function repeatLabel(r) {
 export function nextDate(r) {
     return occurrenceAfter(r, today());
 }
+
+// What an order comes to per month on average.
+export const perMonth = (r) => Number(r.amount) * ({ week: 52 / 12, month: 1, year: 1 / 12 }[r.interval] / r.every);

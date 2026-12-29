@@ -1,8 +1,8 @@
 import { ArrowLeftRight, Repeat, TrendingUp } from 'lucide-react';
 import { CategoryIcon } from '../shared/categoryIcons.jsx';
 import { money } from '../shared/format.js';
-import { nextDate, repeatLabel } from '../shared/repeat.js';
-import { Card, CardHeader } from './ui.jsx';
+import { nextDate, perMonth, repeatLabel } from '../shared/repeat.js';
+import { Panel, TextButton } from '../desktop/parts.jsx';
 
 const shortDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
@@ -12,13 +12,12 @@ export default function Recurrings({ recurrings, accounts, onOpen }) {
     const rows = recurrings
         .map((r) => ({ ...r, next: nextDate(r) }))
         .sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999'));
-    const perMonth = (r) => Number(r.amount) * ({ week: 52 / 12, month: 1, year: 1 / 12 }[r.interval] / r.every);
     const monthly = rows.filter((r) => r.next && r.kind === 'out').reduce((s, r) => s + perMonth(r), 0);
     const investing = rows.filter((r) => r.next && r.category === 'Investieren').reduce((s, r) => s + perMonth(r), 0);
 
     return (
-        <Card className="px-2 pb-2">
-            <div className="px-3"><CardHeader title="Daueraufträge" action="Neu" onAction={() => onOpen({})} /></div>
+        <Panel fold="recurrings" title="Daueraufträge" action={<TextButton onClick={() => onOpen({})}>Neu</TextButton>}>
+            <div className="-mx-3 -mb-3">
             {!rows.length && <p className="px-3 pb-3 text-sm text-muted">Noch keine. Wiederkehrende Zahlungen werden automatisch gebucht und einen Monat vorher vorgemerkt.</p>}
             <ul>
                 {rows.map((r) => (
@@ -59,6 +58,7 @@ export default function Recurrings({ recurrings, accounts, onOpen }) {
                 </p>
             )}
             <div className="h-2" />
-        </Card>
+            </div>
+        </Panel>
     );
 }

@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ArrowLeftRight, ChevronDown, Clock, Repeat, Search, TrendingUp, X } from 'lucide-react';
 import { CategoryIcon } from '../shared/categoryIcons.jsx';
-import { dayLabel, money, monthKey } from '../shared/format.js';
+import { dayLabel, money } from '../shared/format.js';
 import { isNeutral } from '../shared/categories.js';
-import { summarize } from '../shared/insights.js';
-import { mergeTransfers, transferTitle } from '../shared/transfers.js';
-import { bookingsFor, isBooked, occurrencesIn } from '../shared/schedule.js';
+import { transferTitle } from '../shared/transfers.js';
+import { isBooked } from '../shared/schedule.js';
+import { useTransactionList } from '../shared/useTransactionList.js';
 import { MonthSwitch, PageTitle } from './ui.jsx';
 import { MASK, useHidden } from '../shared/privacy.js';
 
@@ -64,64 +64,21 @@ export function accountNames(accounts) {
     return { ...Object.fromEntries(accounts.map((a) => [a.id, a.name])), __multi: accounts.length > 1 };
 }
 
-// Searching looks through all months. Without an account filter, transfers
-// show as one entry; with one, the list is that account's statement: each
-// half of a transfer with its sign, plus the balance.
-// Months go on without end: standing orders show in every month ahead, also
-// past the month they are booked up to (`projected`, opening the order).
+// The month's bookings day by day; what is listed: shared/useTransactionList.js.
 export default function Transactions({ transactions, recurrings, accounts, balances, pending, month, onMonth, filter, onClearFilter, account, onAccount, onOpen, onOpenRecurring }) {
     const hidden = useHidden();
-    const [query, setQuery] = useState('');
-    // 'all' | 'out' | 'in'. A category is opened from the expenses (Analyse),
-    // so it starts with those: "Sonstiges" exists on both sides.
-    const [type, setType] = useState(filter ? 'out' : 'all');
     const [shown, setShown] = useState(PAGE);
     const names = accountNames(accounts);
-    const q = query.toLowerCase().trim();
+    const { query, setQuery, q, type, setType, list, open, counts, income, expenses, bookedCount, change } = useTransactionList({
+        transactions, recurrings, month, filter, account, onOpen, onOpenRecurring,
+    });
 
-    const all = useMemo(() => {
-        if (q) return transactions;
-        const ahead = recurrings.flatMap((r) => occurrencesIn(r, month).flatMap((d) => bookingsFor(r, d)))
-            .map((t) => ({ ...t, amount: Number(t.amount), projected: true, created_at: '' }));
-        if (!ahead.length) return transactions;
-        return [...ahead, ...transactions].sort((a, b) => b.booking_date.localeCompare(a.booking_date));
-    }, [transactions, recurrings, month, q]);
-    const open = (t) => (t.projected ? onOpenRecurring(recurrings.find((r) => r.id === t.recurring_id)) : onOpen(t));
-
-    const base = useMemo(() => {
-        const merged = mergeTransfers(all);
-        if (!account) return merged;
-        const wholes = Object.fromEntries(merged.filter((t) => t.transfer).map((t) => [t.transfer_id, t]));
-        return all
-            .filter((t) => t.account_id === account)
-            .map((t) => (t.transfer_id && wholes[t.transfer_id] ? { ...t, whole: wholes[t.transfer_id] } : t));
-    }, [all, account]);
-    const list = useMemo(() => {
-        // Transfers and corrections are neither; they only show under "Alle".
-        // Every plus is income, every minus an expense.
-        const ofType = (t) => {
-            if (type === 'all') return true;
-            if (t.transfer || t.whole || isNeutral(t)) return false;
-            return type === 'in' ? t.amount > 0 : t.amount < 0;
-        };
-        if (q) return base.filter((t) => ofType(t) && `${t.counterparty} ${t.purpose} ${t.category} ${String(Math.abs(t.amount)).replace('.', ',')}`.toLowerCase().includes(q));
-        return base.filter((t) => ofType(t) && monthKey(t.booking_date) === month && (!filter || t.category === filter));
-    }, [base, q, month, filter, type]);
-
-    // Sums leave out what is vorgemerkt: it is listed, but not spent yet.
-    const counts = (t) => isBooked(t.whole || t);
     const days = [];
     for (const t of list.slice(0, shown)) {
         const value = t.transfer || !counts(t) ? 0 : t.amount;
         const last = days[days.length - 1];
         if (last?.date === t.booking_date) { last.items.push(t); last.sum += value; } else days.push({ date: t.booking_date, items: [t], sum: value });
     }
-    // The line above the list: income and expenses, reckoned like the month
-    // card (transfers and corrections left out);
-    // in an account's statement, how much that account changed instead.
-    const { in: income, out: expenses } = summarize(list.filter((t) => counts(t) && !t.transfer && !t.whole));
-    const bookedCount = list.filter(counts).length;
-    const change = list.reduce((s, t) => s + (t.transfer || !counts(t) ? 0 : t.amount), 0);
 
     return (
         <div className="space-y-4">

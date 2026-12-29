@@ -1,14 +1,14 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ArrowDown, Clock, Repeat } from 'lucide-react';
 import { categorize, FALLBACK, NEUTRAL_CATEGORIES } from '../shared/categories.js';
-import { amountInput, money, newId, parseAmount, todayIso } from '../shared/format.js';
-import { CategoryIcon } from '../shared/categoryIcons.jsx';
+import { amountInput, newId, parseAmount, todayIso } from '../shared/format.js';
 import { today } from '../shared/schedule.js';
 import { REPEATS } from '../shared/repeat.js';
 import Sheet, { DeleteButton, Field, inputClass, SaveButton } from './Sheet.jsx';
 import { useReceiptScanner } from './ReceiptScanner.jsx';
 import CategoryPicker from './CategoryPicker.jsx';
 import { Switch } from './ui.jsx';
+import { useDesktop } from '../shared/useDesktop.js';
 
 const KINDS = [['out', 'Ausgabe', 'bg-expense text-white'], ['in', 'Einnahme', 'bg-income text-white'], ['transfer', 'Umbuchung', 'bg-ink text-paper']];
 
@@ -21,7 +21,7 @@ const KINDS = [['out', 'Ausgabe', 'bg-expense text-white'], ['in', 'Einnahme', '
 // "Noch nicht bezahlt" (pending) keeps an entry out of the balance until it's
 // marked as paid; a date ahead does the same until that day.
 export default function TransactionSheet({
-    entry, recurring, accounts, lastAccountId, counterparties, memory, optionsFor, favorites = [],
+    entry, recurring, accounts, lastAccountId, counterparties, memory, optionsFor,
     onSaveTransactions, onDeleteTransaction, onSaveRecurring, onDeleteRecurring, onClose,
 }) {
     const isRecurring = Boolean(recurring);
@@ -44,9 +44,10 @@ export default function TransactionSheet({
     const [busy, setBusy] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [error, setError] = useState('');
-    const amountRef = useRef(null);
 
     const transfer = kind === 'transfer';
+    // The phone form leaves the note out, unless the entry already has one.
+    const showNote = useDesktop() || Boolean(src.purpose);
     const value = parseAmount(amount);
     // Only categories of the chosen direction; an existing entry keeps its own
     // (older income may still be under an expense category).
@@ -59,9 +60,6 @@ export default function TransactionSheet({
     const investing = kind === 'transfer' && accounts.find((a) => a.id === toAccountId)?.kind === 'depot';
     const transferCategory = investing ? 'Investieren' : 'Umbuchung';
     const shownCategory = category || suggested;
-    // The quick chips follow the picked category: once one is chosen, only
-    // favourites of that category stay; before that, all of them show.
-    const shownFavorites = category ? favorites.filter((f) => f.category === category) : favorites;
     const valid = Number.isFinite(value) && value !== 0 && accountId && date && (!transfer || (toAccountId && toAccountId !== accountId));
     // Editing can't turn a transfer into a single booking or back.
     const kindLocked = (k) => editing && !isRecurring && (k === 'transfer') !== (initialKind === 'transfer');
@@ -79,20 +77,6 @@ export default function TransactionSheet({
         if (r.shop) setCounterparty(r.shop);
         if (r.date) setDate(r.date);
         setCategory(null);
-    }
-
-    // A favourite fills everything; the amount is selected to check or retype.
-    function applyFavorite(f) {
-        setKind(f.kind);
-        setAmount(amountInput(f.amount));
-        setCounterparty(f.name);
-        // Older income may be under an expense category; suggest a right one then.
-        setCategory(optionsFor(f.kind).includes(f.category) ? f.category : null);
-        if (accounts.some((a) => a.id === f.accountId)) setAccountId(f.accountId);
-        // Focus right in the tap (iOS only opens the keyboard then), select
-        // once the new amount is rendered.
-        amountRef.current?.focus();
-        requestAnimationFrame(() => amountRef.current?.select());
     }
 
     const scanner = useReceiptScanner({ known: counterparties, onResult: applyReceipt });
@@ -200,28 +184,6 @@ export default function TransactionSheet({
             <form id="transaction-form" onSubmit={save} className="space-y-4 pb-4">
                 {canScan && scanner.status}
 
-                {/* Favourites: the most booked names, one tap fills the form */}
-                {canScan && shownFavorites.length > 0 && (
-                    <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-                        {shownFavorites.map((f) => {
-                            const on = counterparty === f.name;
-                            return (
-                                <button
-                                    key={f.name}
-                                    type="button"
-                                    onClick={() => applyFavorite(f)}
-                                    aria-pressed={on}
-                                    className={`flex shrink-0 items-center gap-1.5 rounded-full border py-1.5 pr-3 pl-1.5 text-sm ${on ? 'border-ink bg-ink text-paper' : 'border-line bg-card'}`}
-                                >
-                                    <CategoryIcon category={f.category} size="xs" />
-                                    <span className="max-w-[8rem] truncate font-medium">{f.name}</span>
-                                    <span className={`tabular ${on ? '' : 'text-muted'}`}>{f.kind === 'in' ? '+' : ''}{money(f.amount)}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                )}
-
                 <div className="grid grid-cols-3 rounded-full border border-line bg-card p-1">
                     {KINDS.map(([k, label, active]) => (
                         <button
@@ -239,7 +201,6 @@ export default function TransactionSheet({
                 <div className="flex items-baseline justify-center gap-2 py-2">
                     {!transfer && <span className={`text-4xl font-semibold ${kind === 'out' ? 'text-expense' : 'text-income'}`}>{kind === 'out' ? '−' : '+'}</span>}
                     <input
-                        ref={amountRef}
                         inputMode="decimal"
                         placeholder="0,00"
                         value={amount}
@@ -275,10 +236,6 @@ export default function TransactionSheet({
                                 </datalist>
                             </Field>
                             {accounts.length > 1 && <Field label="Konto">{accountSelect(accountId, setAccountId, null, true)}</Field>}
-                        </div>
-
-                        <div role="group" aria-label="Kategorie">
-                            <CategoryPicker options={options} value={shownCategory} onPick={setCategory} />
                         </div>
                     </>
                 )}
@@ -325,11 +282,21 @@ export default function TransactionSheet({
                 )}
                 {entry?.recurring_id && <p className="flex items-center gap-1.5 px-1 text-xs text-muted"><Repeat size={12} /> Von einem Dauerauftrag gebucht.</p>}
 
-                <Field label={transfer ? 'Bezeichnung (optional)' : 'Notiz (optional)'}>
-                    {transfer
-                        ? <input value={counterparty} onChange={(e) => setCounterparty(e.target.value)} placeholder="z. B. Sparen" className={inputClass} />
-                        : <input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Verwendungszweck" className={inputClass} />}
-                </Field>
+                {!transfer && (
+                    <div role="group" aria-label="Kategorie">
+                        <CategoryPicker options={options} value={shownCategory} onPick={setCategory} />
+                    </div>
+                )}
+
+                {transfer ? (
+                    <Field label="Bezeichnung (optional)">
+                        <input value={counterparty} onChange={(e) => setCounterparty(e.target.value)} placeholder="z. B. Sparen" className={inputClass} />
+                    </Field>
+                ) : showNote && (
+                    <Field label="Notiz (optional)">
+                        <input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Verwendungszweck" className={inputClass} />
+                    </Field>
+                )}
 
                 {error && <p className="text-sm text-expense">{error}</p>}
 

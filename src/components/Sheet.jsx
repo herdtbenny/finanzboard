@@ -4,7 +4,7 @@ import { Check, Trash2, X } from 'lucide-react';
 
 // Bottom sheet on phones, centred card on wide screens. Rendered into <body>
 // so an animated (transformed) page around it can't trap it under the tab bar.
-// `full`: covers the whole screen instead, with `footer` (e.g. a wide save
+// `full`: covers the whole screen instead (on desktop a panel on the right), with `footer` (e.g. a wide save
 // button) pinned to the bottom.
 export default function Sheet({ title, action, onClose, children, full, footer }) {
     useEffect(() => {
@@ -40,7 +40,9 @@ export default function Sheet({ title, action, onClose, children, full, footer }
 
     if (full) {
         return createPortal(
-            <div className="sheet-in fixed inset-0 z-30 flex flex-col bg-paper">
+            <>
+            <div className="fade-in fixed inset-0 z-30 hidden bg-black/60 backdrop-blur-[2px] lg:block" onClick={onClose} />
+            <div className="sheet-in fixed inset-0 z-30 flex flex-col bg-paper lg:left-auto lg:w-[30rem] lg:border-l lg:border-line">
                 <div className="pt-safe border-b border-line/60 px-4 pb-2">
                     <div className="mx-auto max-w-lg">{bar}</div>
                 </div>
@@ -52,7 +54,8 @@ export default function Sheet({ title, action, onClose, children, full, footer }
                         <div className="mx-auto max-w-lg">{footer}</div>
                     </div>
                 )}
-            </div>,
+            </div>
+            </>,
             document.body,
         );
     }

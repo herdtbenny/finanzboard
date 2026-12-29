@@ -14,11 +14,26 @@ auf dem Handy als App installierbar („Zum Home-Bildschirm“).
   Daten). Jede Person ändert ihr eigenes Passwort unter Konten. Ein neues Passwort meldet die Person
   auf allen anderen Geräten ab (`users.token_version`).
 
+## Handy und Desktop
+Ab 1024 px Breite (MacBook, iPad quer) zeigt dieselbe Adresse das ausführliche Dashboard mit
+Seitenleiste (`src/desktop/`), darunter die kompakte App (`src/components/`). Daten, Berechnungen und
+Formulare sind dieselben, ebenso die Karten Gesamtvermögen, Konten (`Wealth.jsx`), Ausgaben nach
+Kategorie (`CategoryCard.jsx`) und Ausgaben pro Tag (`PaceCard.jsx`).
+- **Übersicht**: Vermögensverlauf (6 Monate bis alles), Konten, der gewählte Monat mit Ausgaben Tag für
+  Tag gegen den Schnitt der 6 Monate davor, Kategorien mit Ø-Strich, Anstehendes.
+- **Umsätze**: Tabelle mit Filtern, sortierbar nach Datum und Betrag.
+- **Analyse**: letzte 12 Monate oder ein Jahr; Kategorien × Monate, häufigste Empfänger, größte Ausgaben.
+  Der Ø zählt nur abgeschlossene Monate.
+  Am Handy unter Analyse → „Jahr“; „Monat“ zeigt dort auch die Ausgaben pro Tag.
+  Dort lässt sich jede Karte per Tipp auf den Titel einklappen (`src/shared/useFold.js`).
+- **Daueraufträge**: Fixkosten im Monat und Jahr.
+- Tasten: **N** neuer Umsatz, **/** Suche, **Esc** schließt das Formular.
+
 ## Bedienung
 - **Konto anlegen** (💼 oben rechts) mit dem Kontostand an dem Tag, ab dem du einträgst
   (Anfangssaldo). Der aktuelle Stand ist immer Anfangssaldo + alle Umsätze.
 - **„+“ unten rechts**: neuer Umsatz. Ausgabe/Einnahme, Betrag, wo/von wem, Kategorie, Datum
-  (heute vorausgefüllt), Konto, Notiz. Die Kategorie wird beim Tippen anhand von Stichwörtern
+  (heute vorausgefüllt), Konto; am Desktop auch eine Notiz (am Handy nur, wenn der Umsatz schon eine hat). Die Kategorie wird beim Tippen anhand von Stichwörtern
   vorgeschlagen (`REWE` → Lebensmittel); ein Tipp auf eine andere überschreibt das.
   Schon benutzte Namen werden zur Auswahl angeboten.
 - **Kassenzettel** (Knopf oben im „+“-Formular): fotografiert den Zettel und liest ihn per
@@ -50,5 +65,6 @@ auf dem Handy als App installierbar („Zum Home-Bildschirm“).
 - `api/_lib.js`: Login-Prüfung, Supabase-Client · `api/login.js`: Anmeldung mit Sperre nach Fehlversuchen
 - `api/data.js`: alle Konten, Umsätze, Daueraufträge (bucht Fälliges vorher) · `api/transactions.js` / `api/accounts.js` / `api/recurrings.js`: speichern (POST) und löschen (DELETE)
 - `src/components/Dashboard.jsx`: lädt alles, Salden · `TransactionSheet.jsx`: Eingabeformular · `Accounts.jsx`: Konten, Kategorien, Personen
+- `src/desktop/`: Seiten der Desktop-Ansicht · `src/shared/useTransactionList.js`: Suche und Filter der Umsätze, für beide Ansichten
 - `src/shared/schedule.js`: Termine der Daueraufträge, `isBooked()` (gebucht oder vorgemerkt), „heute“ in deutscher Zeit
 - `src/shared/categories.js`: Kategorien und Stichwort-Regeln für die Vorschläge

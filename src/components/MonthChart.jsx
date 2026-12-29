@@ -1,4 +1,5 @@
 import { axisLabel, money, monthLabel, niceTicks, shiftMonth } from '../shared/format.js';
+import { Legend, Panel } from '../desktop/parts.jsx';
 import { currentMonth, monthSummary } from '../shared/insights.js';
 
 const MONTHS = 6;
@@ -21,15 +22,10 @@ export default function MonthChart({ transactions, month, onSelect }) {
     const y = (v) => (1 - v / top) * 100;
 
     return (
-        <section className="rounded-[28px] border border-line bg-card p-5">
-            <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-[15px] font-semibold">Verlauf</h2>
-                <div className="flex gap-3 text-xs text-muted">
-                    <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-income" />Einnahmen</span>
-                    <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-expense" />Ausgaben</span>
-                </div>
-            </div>
-
+        <Panel
+            fold="flow" title="Verlauf"
+            right={<Legend items={[['Einnahmen', 'var(--color-income)'], ['Ausgaben', 'var(--color-expense)']]} />}
+        >
             <div className="grid grid-cols-[1fr_auto] gap-x-2">
                 <div>
                     <div className="relative h-36">
@@ -73,6 +69,6 @@ export default function MonthChart({ transactions, month, onSelect }) {
                     ))}
                 </div>
             </div>
-        </section>
+        </Panel>
     );
 }

@@ -111,3 +111,72 @@ export function usualSaved(transactions, key, n = 6) {
 export function hasMonth(transactions, key) {
     return transactions.length > 0 && monthKey(transactions[transactions.length - 1].booking_date) <= key;
 }
+
+const daysIn = (key) => new Date(Number(key.slice(0, 4)), Number(key.slice(5)), 0).getDate();
+const spent = (t) => t.amount < 0 && !isNeutral(t);
+
+// Expenses summed up day by day: this month (null for days still to come)
+// next to the average of up to `n` months before. Shorter months stay at
+// their total on the days they don't have.
+export function dailyPace(transactions, key, n = 6) {
+    const now = today();
+    const firstKey = transactions.length ? monthKey(transactions[transactions.length - 1].booking_date) : key;
+    const keys = [];
+    for (let i = 1; i <= n && shiftMonth(key, -i) >= firstKey; i++) keys.push(shiftMonth(key, -i));
+    const perDay = Object.fromEntries([key, ...keys].map((k) => [k, Array(32).fill(0)]));
+    for (const t of transactions) {
+        const days = perDay[monthKey(t.booking_date)];
+        if (days && spent(t) && isBooked(t, now)) days[Number(t.booking_date.slice(8, 10))] -= t.amount;
+    }
+    const length = daysIn(key);
+    const running = (k) => {
+        let sum = 0;
+        const full = perDay[k].slice(1).map((v) => (sum += v));
+        return full.slice(0, length).map((v, i) => (i === length - 1 ? sum : v));
+    };
+    const until = key < now.slice(0, 7) ? length : key > now.slice(0, 7) ? 0 : Number(now.slice(8, 10));
+    const before = keys.map(running);
+    return {
+        days: Array.from({ length }, (_, i) => i + 1),
+        until,
+        current: running(key).map((v, i) => (i < until ? v : null)),
+        usual: before.length ? before[0].map((_, i) => before.reduce((s, m) => s + m[i], 0) / before.length) : null,
+        months: before.length,
+    };
+}
+
+// Several months next to each other, for the desktop analysis: the summary of
+// each, the total of all, and the average of the finished ones.
+export function monthsReport(transactions, keys) {
+    const now = today();
+    const by = Object.fromEntries(keys.map((k) => [k, []]));
+    for (const t of transactions) if (isBooked(t, now)) by[monthKey(t.booking_date)]?.push(t);
+    const months = keys.map((key) => ({ key, ...summarize(by[key]) }));
+    const total = summarize(keys.flatMap((k) => by[k]));
+    // The running month would pull the average down, so it only counts when
+    // there is no finished one.
+    const withData = months.filter((m) => by[m.key].length);
+    const finished = withData.filter((m) => m.key < now.slice(0, 7));
+    const basis = finished.length ? finished : withData;
+    const mean = (pick) => (basis.length ? basis.reduce((s, m) => s + pick(m), 0) / basis.length : 0);
+    return {
+        months,
+        total,
+        average: { in: mean((m) => m.in), out: mean((m) => m.out), net: mean((m) => m.net), category: (c) => mean((m) => m.byCategory[c] || 0) },
+        basis: basis.length,
+        expenses: keys.flatMap((k) => by[k]).filter(spent),
+    };
+}
+
+// Where the money went: expenses per name, highest first.
+export function topPayees(expenses, n = 8) {
+    const by = {};
+    for (const t of expenses) {
+        const name = (t.counterparty || '').trim();
+        if (!name) continue;
+        const p = (by[name.toLowerCase()] ??= { name, sum: 0, count: 0, category: t.category });
+        p.sum -= t.amount;
+        p.count++;
+    }
+    return Object.values(by).sort((a, b) => b.sum - a.sum).slice(0, n);
+}

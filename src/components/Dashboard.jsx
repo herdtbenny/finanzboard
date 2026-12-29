@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, Unauthorized } from '../api.js';
 import { categoryMemory, categoryOf, categoryOptions, setCustomCategories } from '../shared/categories.js';
 import { monthKey } from '../shared/format.js';
-import { balanceSeries, currentMonth } from '../shared/insights.js';
-import { favorites as findFavorites } from '../shared/favorites.js';
+import { currentMonth } from '../shared/insights.js';
 import { isBooked, today } from '../shared/schedule.js';
 import Overview from './Overview.jsx';
 import Transactions from './Transactions.jsx';
@@ -11,13 +10,24 @@ import Analysis from './Analysis.jsx';
 import Accounts, { AccountSheet } from './Accounts.jsx';
 import TabBar, { TABS } from './TabBar.jsx';
 import TransactionSheet from './TransactionSheet.jsx';
+import { useDesktop } from '../shared/useDesktop.js';
+import Sidebar from '../desktop/Sidebar.jsx';
+import Home from '../desktop/Home.jsx';
+import Report from '../desktop/Report.jsx';
+import TransactionTable from '../desktop/TransactionTable.jsx';
+import Fixed from '../desktop/Fixed.jsx';
 
 const byDateDesc = (a, b) => b.booking_date.localeCompare(a.booking_date) || String(b.created_at).localeCompare(String(a.created_at));
 
+// Holds all data. Phones get the compact tabs (components/), wide screens the
+// full dashboard with a sidebar (desktop/); both share the forms.
 export default function Dashboard({ token, me, onMeChanged, onLogout }) {
     const [data, setData] = useState(null);
     const [error, setError] = useState('');
-    const [tab, setTab] = useState('overview');
+    const desktop = useDesktop();
+    const [page, setTab] = useState('overview');
+    // Daueraufträge are a page of their own only on desktop.
+    const tab = page === 'recurrings' && !desktop ? 'analysis' : page;
     // Which side the next tab slides in from.
     const [slide, setSlide] = useState('');
     const [month, setMonth] = useState(currentMonth);
@@ -27,6 +37,8 @@ export default function Dashboard({ token, me, onMeChanged, onLogout }) {
     const [txSheet, setTxSheet] = useState(null);
     // null | {} for a new standing order | the one being edited
     const [recurringSheet, setRecurringSheet] = useState(null);
+    // Analyse on phones: 'month' | 'year', kept while looking at bookings.
+    const [span, setSpan] = useState('month');
     const [newAccount, setNewAccount] = useState(false);
     const [lastAccountId, setLastAccountId] = useState(null);
 
@@ -123,7 +135,6 @@ export default function Dashboard({ token, me, onMeChanged, onLogout }) {
         const latest = transactions[0] ? monthKey(transactions[0].booking_date) : '';
         return latest > currentMonth() ? latest : currentMonth();
     }, [transactions]);
-    const series = useMemo(() => balanceSeries(accounts, transactions), [accounts, transactions]);
 
     // For the form: autocomplete names (most used first), the category last
     // used per name and category chips per direction.
@@ -133,7 +144,6 @@ export default function Dashboard({ token, me, onMeChanged, onLogout }) {
         return Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 300);
     }, [transactions]);
     const memory = useMemo(() => categoryMemory(transactions), [transactions]);
-    const favorites = useMemo(() => findFavorites(transactions), [transactions]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const options = useMemo(() => ({ in: categoryOptions(transactions, 'in'), out: categoryOptions(transactions, 'out') }), [transactions, data?.categories]);
 
@@ -145,16 +155,33 @@ export default function Dashboard({ token, me, onMeChanged, onLogout }) {
         setTab(t);
         window.scrollTo({ top: 0 });
     };
-    const openCategory = (c) => { setCategory(c); goTo('transactions'); };
-    const openAccount = (id) => { setAccount(id); goTo('transactions'); };
+    // The analysis spans all accounts, so a filter left on from before goes.
+    const openCategory = (c, m = month) => { setMonth(m); setCategory(c); setAccount(null); goTo('transactions'); };
+    const openAccount = (id) => { setAccount(id); if (desktop) setCategory(null); goTo('transactions'); };
+
+    const add = () => (accounts.length ? setTxSheet('new') : setNewAccount(true));
 
     let content;
     if (error) {
         content = <p className="rounded-2xl bg-expense/10 px-4 py-3 text-sm text-expense">{error}</p>;
     } else if (!data) {
         content = <p className="py-24 text-center text-muted">Lade …</p>;
+    } else if (desktop && tab === 'overview') {
+        content = <Home accounts={accounts} balances={balances} transactions={transactions} month={month} maxMonth={lastMonth} onMonth={pickMonth} onOpen={setTxSheet} onAccount={openAccount} onCategory={openCategory} onNewAccount={() => setNewAccount(true)} goTo={goTo} />;
+    } else if (desktop && tab === 'transactions') {
+        content = (
+            <TransactionTable
+                transactions={transactions} recurrings={data.recurrings || []} accounts={accounts} balances={balances} pending={pending} month={month} onMonth={setMonth}
+                filter={category} onFilter={setCategory} account={account} onAccount={setAccount} onOpen={setTxSheet} onOpenRecurring={setRecurringSheet}
+                categories={[...new Set([...options.out, ...options.in])].sort((a, b) => a.localeCompare(b, 'de'))}
+            />
+        );
+    } else if (desktop && tab === 'analysis') {
+        content = <Report transactions={transactions} accounts={accounts} onMonth={pickMonth} onCategory={openCategory} onOpen={setTxSheet} goTo={goTo} />;
+    } else if (tab === 'recurrings') {
+        content = <Fixed recurrings={data.recurrings || []} accounts={accounts} onOpen={setRecurringSheet} />;
     } else if (tab === 'overview') {
-        content = <Overview onNewAccount={() => setNewAccount(true)} accounts={accounts} balances={balances} series={series} transactions={transactions} month={month} maxMonth={lastMonth} onMonth={pickMonth} onOpen={setTxSheet} onAccount={openAccount} goTo={goTo} />;
+        content = <Overview onNewAccount={() => setNewAccount(true)} accounts={accounts} balances={balances} transactions={transactions} month={month} maxMonth={lastMonth} onMonth={pickMonth} onOpen={setTxSheet} onAccount={openAccount} goTo={goTo} />;
     } else if (tab === 'transactions') {
         content = (
             <Transactions
@@ -166,7 +193,7 @@ export default function Dashboard({ token, me, onMeChanged, onLogout }) {
         content = (
             <Analysis
                 transactions={transactions} accounts={accounts} recurrings={data.recurrings || []} month={month} maxMonth={lastMonth} onMonth={pickMonth}
-                onCategory={openCategory} onOpen={setTxSheet} onOpenRecurring={setRecurringSheet}
+                onCategory={openCategory} onOpen={setTxSheet} onOpenRecurring={setRecurringSheet} span={span} onSpan={setSpan} goTo={goTo}
             />
         );
     } else {
@@ -181,10 +208,13 @@ export default function Dashboard({ token, me, onMeChanged, onLogout }) {
 
     // Without an account there is nothing to book on yet: + creates one first.
     return (
-        <div className="mx-auto min-h-dvh max-w-2xl px-4 pt-safe pb-tabbar">
-            <main key={tab} className={slide}>{content}</main>
+        <div className={desktop ? 'min-h-dvh pl-60' : 'mx-auto min-h-dvh max-w-2xl px-4 pt-safe pb-tabbar'}>
+            {desktop
+                ? <main key={tab} className="fade-in mx-auto max-w-[90rem] px-8 py-7">{content}</main>
+                : <main key={tab} className={slide}>{content}</main>}
 
-            {data && <TabBar tab={tab} onTab={goTo} onAdd={() => (accounts.length ? setTxSheet('new') : setNewAccount(true))} />}
+            {data && !desktop && <TabBar tab={tab} onTab={goTo} onAdd={add} />}
+            {desktop && <Sidebar tab={tab} onTab={goTo} onAdd={() => data && add()} name={me.user.name} busy={Boolean(txSheet || recurringSheet || newAccount)} />}
 
             {(txSheet || recurringSheet) && (
                 <TransactionSheet
@@ -194,7 +224,6 @@ export default function Dashboard({ token, me, onMeChanged, onLogout }) {
                     lastAccountId={lastAccountId}
                     counterparties={counterparties}
                     memory={memory}
-                    favorites={favorites}
                     optionsFor={(kind) => options[kind]}
                     onSaveTransactions={saveTransactions}
                     onDeleteTransaction={deleteTransaction}
