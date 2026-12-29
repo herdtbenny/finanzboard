@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeftRight, ChevronDown, Clock, Repeat, Search, TrendingUp, X } from 'lucide-react';
 import { CategoryIcon } from '../shared/categoryIcons.jsx';
 import { dayLabel, money, monthKey } from '../shared/format.js';
-import { isNeutral, isRefund } from '../shared/categories.js';
+import { isNeutral } from '../shared/categories.js';
 import { summarize } from '../shared/insights.js';
 import { mergeTransfers, transferTitle } from '../shared/transfers.js';
 import { bookingsFor, isBooked, occurrencesIn } from '../shared/schedule.js';
@@ -72,8 +72,9 @@ export function accountNames(accounts) {
 export default function Transactions({ transactions, recurrings, accounts, balances, pending, month, onMonth, filter, onClearFilter, account, onAccount, onOpen, onOpenRecurring }) {
     const hidden = useHidden();
     const [query, setQuery] = useState('');
-    // 'all' | 'out' | 'in'
-    const [type, setType] = useState('all');
+    // 'all' | 'out' | 'in'. A category is opened from the expenses (Analyse),
+    // so it starts with those: "Sonstiges" exists on both sides.
+    const [type, setType] = useState(filter ? 'out' : 'all');
     const [shown, setShown] = useState(PAGE);
     const names = accountNames(accounts);
     const q = query.toLowerCase().trim();
@@ -97,12 +98,11 @@ export default function Transactions({ transactions, recurrings, accounts, balan
     }, [all, account]);
     const list = useMemo(() => {
         // Transfers and corrections are neither; they only show under "Alle".
-        // Money coming back under an expense category shows with the expenses.
+        // Every plus is income, every minus an expense.
         const ofType = (t) => {
             if (type === 'all') return true;
             if (t.transfer || t.whole || isNeutral(t)) return false;
-            const out = t.amount < 0 || isRefund(t);
-            return type === 'in' ? !out : out;
+            return type === 'in' ? t.amount > 0 : t.amount < 0;
         };
         if (q) return base.filter((t) => ofType(t) && `${t.counterparty} ${t.purpose} ${t.category} ${String(Math.abs(t.amount)).replace('.', ',')}`.toLowerCase().includes(q));
         return base.filter((t) => ofType(t) && monthKey(t.booking_date) === month && (!filter || t.category === filter));
@@ -117,7 +117,7 @@ export default function Transactions({ transactions, recurrings, accounts, balan
         if (last?.date === t.booking_date) { last.items.push(t); last.sum += value; } else days.push({ date: t.booking_date, items: [t], sum: value });
     }
     // The line above the list: income and expenses, reckoned like the month
-    // card (transfers and corrections left out, money back lowers expenses);
+    // card (transfers and corrections left out);
     // in an account's statement, how much that account changed instead.
     const { in: income, out: expenses } = summarize(list.filter((t) => counts(t) && !t.transfer && !t.whole));
     const bookedCount = list.filter(counts).length;

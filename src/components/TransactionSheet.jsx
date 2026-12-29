@@ -49,7 +49,7 @@ export default function TransactionSheet({
     const transfer = kind === 'transfer';
     const value = parseAmount(amount);
     // Only categories of the chosen direction; an existing entry keeps its own
-    // (e.g. a friend's share booked under an expense category).
+    // (older income may still be under an expense category).
     const kindOptions = transfer ? [] : optionsFor(kind);
     const remembered = memory[counterparty.trim().toLowerCase()];
     const guess = kindOptions.includes(remembered) ? remembered : categorize({ counterparty, purpose }, kindOptions);
@@ -86,7 +86,8 @@ export default function TransactionSheet({
         setKind(f.kind);
         setAmount(amountInput(f.amount));
         setCounterparty(f.name);
-        setCategory(f.category);
+        // Older income may be under an expense category; suggest a right one then.
+        setCategory(optionsFor(f.kind).includes(f.category) ? f.category : null);
         if (accounts.some((a) => a.id === f.accountId)) setAccountId(f.accountId);
         // Focus right in the tap (iOS only opens the keyboard then), select
         // once the new amount is rendered.

@@ -22,12 +22,8 @@ export const incomeCategories = () => [...INCOME_CATEGORIES.slice(0, -1), ...own
 export const NEUTRAL_CATEGORIES = ['Umbuchung', 'Investieren', 'Kontostand', 'Wertänderung'];
 export const isNeutral = (t) => NEUTRAL_CATEGORIES.includes(t.category);
 
-// Money out is an expense. Money in is income — unless it is booked under an
-// expense category: then it is money coming back (a friend's share of the
-// dinner, a return) and lowers that category's expenses instead. "Sonstiges"
-// is in both lists and stays income.
-export const isRefund = (t) => t.amount > 0 && !isNeutral(t)
-    && expenseCategories().includes(t.category) && !incomeCategories().includes(t.category);
+// Everything else goes by its sign alone: every plus is income, every minus
+// an expense — whatever its category, so neither ever changes the other.
 
 // Keyword rules for names never used before, matched against counterparty +
 // purpose (case-insensitive; keywords up to 3 letters only as whole words).
@@ -86,9 +82,7 @@ export function categoryMemory(transactions) {
     return Object.fromEntries(Object.entries(counts).map(([k, c]) => [k, Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]]));
 }
 
-// Categories for the form, most used first. Expenses: only expense
-// categories. Income: the income categories, then the expense ones (e.g. a
-// friend's share of a dinner) — those lower that expense (see isRefund).
+// Categories for the form, most used first: only those of the direction.
 export function categoryOptions(transactions, kind) {
     const usage = {};
     for (const t of transactions) {
@@ -96,6 +90,5 @@ export function categoryOptions(transactions, kind) {
         usage[t.category] = (usage[t.category] || 0) + 1;
     }
     const byUse = (list) => [...list].sort((a, b) => (usage[b] || 0) - (usage[a] || 0));
-    if (kind === 'out') return byUse(expenseCategories());
-    return [...byUse(incomeCategories()), ...byUse(expenseCategories().filter((c) => !incomeCategories().includes(c)))];
+    return byUse(kind === 'out' ? expenseCategories() : incomeCategories());
 }

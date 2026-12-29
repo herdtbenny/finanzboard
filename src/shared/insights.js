@@ -1,4 +1,4 @@
-import { isNeutral, isRefund } from './categories.js';
+import { isNeutral } from './categories.js';
 import { monthKey, shiftMonth } from './format.js';
 import { isBooked, today } from './schedule.js';
 
@@ -6,23 +6,16 @@ import { isBooked, today } from './schedule.js';
 export const currentMonth = () => today().slice(0, 7);
 
 // Income, expenses and expenses per category of some transactions.
-// Transfers, balance corrections and depot value changes are left out; money
-// coming back under an expense category lowers it (isRefund). When more came
-// back than was spent in that category (paid back a month later), the rest
-// counts as income, so no category goes below zero. `invested` is what went
-// into a depot.
+// Transfers, balance corrections and depot value changes are left out; every
+// plus is income, every minus an expense. `invested` is what went into a depot.
 export function summarize(transactions) {
     const s = { in: 0, out: 0, invested: 0, byCategory: {} };
     for (const t of transactions) {
         if (t.category === 'Investieren' && t.amount > 0) s.invested += t.amount;
         if (isNeutral(t)) continue;
-        if (t.amount < 0 || isRefund(t)) s.byCategory[t.category] = (s.byCategory[t.category] || 0) - t.amount;
-        else s.in += t.amount;
-    }
-    for (const [c, v] of Object.entries(s.byCategory)) {
-        if (v > 0.005) { s.out += v; continue; }
-        s.in -= Math.min(0, v);
-        delete s.byCategory[c];
+        if (t.amount > 0) { s.in += t.amount; continue; }
+        s.out -= t.amount;
+        s.byCategory[t.category] = (s.byCategory[t.category] || 0) - t.amount;
     }
     s.net = s.in - s.out;
     s.rate = s.in > 0 ? s.net / s.in : null;

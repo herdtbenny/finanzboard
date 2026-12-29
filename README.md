@@ -40,9 +40,9 @@ auf dem Handy als App installierbar („Zum Home-Bildschirm“).
   App und täglich per Cron (`api/_recurring.js`). Ändern oder Beenden setzt die vorgemerkten
   Buchungen neu bzw. entfernt sie; eine einzelne vorgemerkte Buchung zu löschen, setzt sie aus.
   Gebuchtes bis heute bleibt immer stehen, auch wenn das Startdatum geändert wird.
-- **Rückzahlungen**: Ein Plus unter einer Ausgaben-Kategorie (z. B. der Anteil eines Freundes unter
-  „Essen gehen“) senkt diese Ausgaben, statt als Einnahme zu zählen. Kommt in einem Monat mehr
-  zurück, als dort ausgegeben wurde, zählt der Rest als Einnahme.
+- **Einnahmen und Ausgaben sind getrennt**: Jedes Plus ist eine Einnahme, jedes Minus eine Ausgabe, und
+  im Formular stehen nur die Kategorien der gewählten Richtung. Auch eine Rückzahlung (z. B. der
+  Anteil eines Freundes) zählt als Einnahme und senkt die Ausgaben nicht.
 - **Konto oder Depot** wird beim Anlegen gewählt und lässt sich danach nicht mehr umstellen.
 - **Abmelden** beendet die Sitzung auf allen Geräten.
 - **Umsätze nach Konto filtern**: Auswahl „Alle Konten“ in Umsätze, oder ein Konto in der
